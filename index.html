@@ -1,0 +1,144 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DTPLabs Document Summarizer</title>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: #f4f6f8; margin: 0; padding: 40px 20px; display: flex; justify-content: center; }
+        .container { max-width: 700px; width: 100%; background: #ffffff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); }
+        h1 { margin-top: 0; color: #111827; font-size: 22px; }
+        p { color: #4b5563; font-size: 14px; }
+        .upload-box { border: 2px dashed #d1d5db; padding: 25px; text-align: center; border-radius: 8px; background: #f9fafb; margin: 20px 0; }
+        input[type="file"] { display: none; }
+        label { background: #2563eb; color: white; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-weight: 500; display: inline-block; }
+        label:hover { background: #1d4ed8; }
+        button { width: 100%; background: #16a34a; color: white; border: none; padding: 12px; font-size: 15px; font-weight: 600; border-radius: 6px; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #15803d; }
+        button:disabled { background: #9ca3af; cursor: not-allowed; }
+        #file-name { margin-top: 10px; font-weight: 600; color: #374151; font-size: 14px; }
+        .status { margin-top: 15px; font-weight: 600; text-align: center; color: #2563eb; }
+        .result-card { margin-top: 25px; border-top: 1px solid #e5e7eb; padding-top: 20px; display: none; }
+        .field { margin-bottom: 12px; }
+        .field-label { font-weight: 700; color: #374151; display: block; margin-bottom: 4px; }
+        .badge { display: inline-block; background: #e5e7eb; color: #1f2937; padding: 4px 10px; border-radius: 4px; font-size: 13px; margin-right: 6px; margin-bottom: 6px; }
+        .summary-box { background: #f9fafb; padding: 12px; border-radius: 6px; border-left: 4px solid #2563eb; color: #1f2937; line-height: 1.5; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Document Text Summarizer</h1>
+    <p>Select your PDF, DOCX, or TXT document to process and summarize.</p>
+
+    <form id="uploadForm">
+        <div class="upload-box">
+            <label for="fileInput">Choose File</label>
+            <input type="file" id="fileInput" accept=".pdf,.docx,.txt" required>
+            <div id="file-name">No file chosen</div>
+        </div>
+        <button type="submit" id="submitBtn">Process File</button>
+    </form>
+
+    <div id="statusMsg" class="status"></div>
+
+    <div id="resultCard" class="result-card">
+        <div class="field">
+            <span class="field-label">Title:</span>
+            <div id="docTitle" style="font-size: 16px; font-weight: 600;"></div>
+        </div>
+
+        <div class="field">
+            <span id="docWordCount" class="badge"></span>
+            <span id="docLanguage" class="badge"></span>
+        </div>
+
+        <div class="field">
+            <span class="field-label">Summary:</span>
+            <div id="docSummary" class="summary-box"></div>
+        </div>
+
+        <div class="field">
+            <span class="field-label">Keywords:</span>
+            <div id="docKeywords" style="display: flex; flex-wrap: wrap; margin-top: 6px;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const fileName = document.getElementById('file-name');
+    const form = document.getElementById('uploadForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const resultCard = document.getElementById('resultCard');
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) {
+            fileName.textContent = fileInput.files[0].name;
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!fileInput.files[0]) return;
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        submitBtn.disabled = true;
+        statusMsg.textContent = 'Processing file... Please wait.';
+        resultCard.style.display = 'none';
+
+        try {
+            const response = await fetch('/api/upload/', {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                statusMsg.textContent = 'Success!';
+                document.getElementById('docTitle').textContent = data.title;
+                document.getElementById('docWordCount').textContent = `${data.word_count} words`;
+                document.getElementById('docLanguage').textContent = data.language;
+                document.getElementById('docSummary').textContent = data.summary;
+
+                const kwContainer = document.getElementById('docKeywords');
+                kwContainer.innerHTML = '';
+
+                // Safely handle string or array outputs for keywords
+                let keywordList = [];
+                if (Array.isArray(data.keywords)) {
+                    keywordList = data.keywords;
+                } else if (typeof data.keywords === 'string') {
+                    keywordList = data.keywords.split(/[\s,]+/).filter(Boolean);
+                }
+
+                keywordList.forEach(kw => {
+                    if (kw) {
+                        const span = document.createElement('span');
+                        span.className = 'badge';
+                        span.textContent = kw;
+                        kwContainer.appendChild(span);
+                    }
+                });
+
+                resultCard.style.display = 'block';
+            } else {
+                statusMsg.textContent = `Error: ${data.details || data.error || 'Upload failed'}`;
+            }
+        } catch (err) {
+            statusMsg.textContent = 'Server request failed.';
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>
